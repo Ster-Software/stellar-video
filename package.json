@@ -2,6 +2,21 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "remotion": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/player": "4.0.548",
+    "@remotion/media": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "@remotion/shapes": "4.0.548",
+    "@remotion/media-utils": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "@remotion/layout-utils": "4.0.548",
+    "@remotion/paths": "4.0.548",
+    "@remotion/noise": "4.0.548",
+    "@remotion/zod-types": "4.0.548",
+    "zod": "4.6.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

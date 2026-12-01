@@ -8,8 +8,12 @@ Make videos with [Remotion](https://www.remotion.dev) inside Stellar Studio.
   as context, so "make the title appear here" means this frame.
 - Render to `out/<id>.mp4` from the panel, with its progress shown there.
 - Remotion Studio is one click away (⋮ → Open in Remotion Studio) for props, assets and its other tools.
-- A project template "Remotion-video" in Nieuw project, or "Add video" in any project: the video goes in a folder
-  of it (`video/`, or another in Settings → Extensions → Video), next to your code.
+- "Add video" in any project: the video goes in a folder of it (`video/`, or another in Settings → Extensions →
+  Video), next to your code. It runs on the Remotion that comes with this extension, so nothing is installed in the
+  project, and the computer needs no Node: the CLI runs on Stellar's own. Remotion's browser (Chrome Headless Shell)
+  is fetched once per computer, when the extension starts.
+- A project with Remotion in its own `package.json` (the template "Remotion-video" in Nieuw project, or
+  `npx create-video`) uses its own version after `npm install`.
 - Agents get tools to list compositions and look at a frame (`video_compositions`, `video_still`, `video_studio`).
 
 The preview bundles the project with esbuild. A project that relies on its own webpack setup (`webpackOverride` in
@@ -18,8 +22,8 @@ for those.
 
 ## Remotion's license
 
-This extension does not include Remotion: each project installs it from npm. Remotion is free for individuals,
-non-profits and companies with up to 3 employees; larger companies need a
+This extension installs Remotion from npm (with the extension) for videos that have none of their own. Remotion is
+free for individuals, non-profits and companies with up to 3 employees; larger companies need a
 [Remotion company license](https://www.remotion.dev/license).
 
 ## Develop

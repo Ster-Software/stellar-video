@@ -46,7 +46,6 @@ export default {
     more: 'Meer',
     install: 'Installeren',
     addVideo: 'Video toevoegen',
-    addVideoTitle: 'Video toevoegen',
     failed: 'Mislukt',
     notice: {
       notInstalled: 'Pakketten ontbreken',
@@ -104,7 +103,6 @@ export default {
     more: 'More',
     install: 'Install',
     addVideo: 'Add video',
-    addVideoTitle: 'Add video',
     failed: 'Failed',
     notice: {
       notInstalled: 'Packages missing',

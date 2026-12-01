@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import path from 'node:path';
-import { checkId, cliCommand, parseCompositions, usesRemotion } from '../lib/remotion.mjs';
+import { checkId, parseCompositions, usesRemotion } from '../lib/remotion.mjs';
+import { BUNDLED_CLI, cliCommand } from '../lib/runtime.mjs';
+import { browserPathIn } from '../lib/browser.mjs';
 import { readyUrl } from '../lib/studio.mjs';
 
 test('parseCompositions reads the ids on the last line', () => {
@@ -59,10 +61,70 @@ test('cleanFolder keeps a safe relative folder, else the default', async () => {
   assert.equal(cleanFolder(undefined), 'video');
 });
 
-test('cliCommand runs the CLI with this process own Node, not the .bin shim that needs node on the PATH', () => {
-  const cli = cliCommand('/p', ['render', 'Logo'], { BROWSER: 'none' });
-  assert.equal(cli.command, process.execPath);
-  assert.deepEqual(cli.args, [path.join('/p', 'node_modules', '@remotion', 'cli', 'remotion-cli.js'), 'render', 'Logo']);
-  assert.equal(cli.env.ELECTRON_RUN_AS_NODE, '1');
-  assert.equal(cli.env.BROWSER, 'none');
+test('cliCommand uses a video\'s own Remotion when it has one, on this process\'s Node', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'video-own-'));
+  const cli = path.join(dir, 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
+  fs.mkdirSync(path.dirname(cli), { recursive: true });
+  fs.writeFileSync(cli, '');
+  const command = cliCommand(dir, ['render', 'Logo', 'out/Logo.mp4'], { env: { BROWSER: 'none' } });
+  assert.equal(command.command, process.execPath);
+  assert.deepEqual(command.args, [cli, 'render', 'Logo', 'out/Logo.mp4']);
+  assert.equal(command.env.ELECTRON_RUN_AS_NODE, '1');
+  assert.equal(command.env.BROWSER, 'none');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('cliCommand runs a video without Remotion on the extension\'s, with its entry, config and browser', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'video-bundled-'));
+  fs.mkdirSync(path.join(dir, 'src'));
+  fs.writeFileSync(path.join(dir, 'src', 'index.ts'), 'registerRoot(Root);');
+  const command = cliCommand(dir, ['still', 'Logo', 'out/Logo.png'], { browser: '/b/chrome-headless-shell' });
+  assert.equal(command.args[0], BUNDLED_CLI);
+  assert.deepEqual(command.args.slice(1, 5), ['still', path.join(dir, 'src', 'index.ts'), 'Logo', 'out/Logo.png']);
+  assert.match(command.args[5], /^--config=.*runtime[\\/]remotion\.config\.ts$/);
+  assert.equal(command.env.STELLAR_VIDEO_DIR, dir);
+  assert.equal(command.env.STELLAR_VIDEO_BROWSER, '/b/chrome-headless-shell');
+  fs.rmSync(path.join(dir, 'src'), { recursive: true });
+  assert.throws(() => cliCommand(dir, ['render', 'Logo']), /entry file/);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('browserPathIn reads where Remotion\'s browser is', () => {
+  assert.equal(browserPathIn('Downloading…\nHas browser at /x/chrome-headless-shell\n'), '/x/chrome-headless-shell');
+  assert.equal(browserPathIn('Getting Headless Shell - 1 Mb/2 Mb'), null);
+});
+
+test('videoDirOf also finds a video without packages: an entry file that registers a root', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { videoDirOf, projectStatus } = await import('../lib/remotion.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'video-light-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{"dependencies":{"react":"19"}}');
+  fs.mkdirSync(path.join(root, 'video', 'src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'video', 'src', 'index.ts'), 'export {};');
+  assert.equal(await videoDirOf(root), null);
+  fs.writeFileSync(path.join(root, 'video', 'src', 'index.ts'), "import { registerRoot } from 'remotion';\nregisterRoot(R);");
+  assert.equal(await videoDirOf(root), path.join(root, 'video'));
+  const status = await projectStatus(root);
+  assert.equal(status.remotion, true);
+  assert.equal(status.installed, fs.existsSync(BUNDLED_CLI));
+  fs.rmSync(root, { recursive: true });
+});
+
+test('writeTemplate makes a video that videoDirOf finds', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { videoDirOf } = await import('../lib/remotion.mjs');
+  const { writeTemplate } = await import('../lib/template.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'video-template-'));
+  await writeTemplate(path.join(root, 'video'));
+  assert.ok(fs.existsSync(path.join(root, 'video', '.gitignore')));
+  assert.ok(!fs.existsSync(path.join(root, 'video', 'gitignore')));
+  assert.equal(await videoDirOf(root), path.join(root, 'video'));
+  await assert.rejects(writeTemplate(path.join(root, 'video')));
+  fs.rmSync(root, { recursive: true });
 });

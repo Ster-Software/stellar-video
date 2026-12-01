@@ -16,9 +16,21 @@ and change that.
 
 ## The project
 
-The video is an ordinary Remotion project (`npx create-video`): the Stellar project itself, or a folder in it when
-the video belongs to an app (a folder made by the panel's "Video toevoegen", `video/` unless the user chose another
-in the settings, or a package such as `apps/video`).
+The video is a Remotion project: the Stellar project itself, or a folder in it when the video belongs to an app (a
+folder made by the panel's "Video toevoegen", `video/` unless the user chose another in the settings, or a package
+such as `apps/video`).
+
+There are two kinds:
+
+- **Without packages of its own** (what "Video toevoegen" makes): a `package.json` without dependencies, a
+  `tsconfig.json` and `src/`. Remotion, React and these packages come with the extension, in one fixed version:
+  `remotion`, `@remotion/media`, `@remotion/transitions`, `@remotion/shapes`, `@remotion/media-utils`,
+  `@remotion/google-fonts`, `@remotion/layout-utils`, `@remotion/paths`, `@remotion/noise`, `@remotion/zod-types`,
+  `zod`, `react`. Import them as usual. Do not `npm install` Remotion or React there (that makes it the other kind).
+  Another package is fine with `npm install <name>` in the video's folder (it needs Node on the computer). There is
+  no `npx remotion` in such a folder (and no `node_modules` with types: the editor may underline imports; that is
+  not an error).
+- **With Remotion in its own `package.json`** (`npx create-video`): it uses its own version after `npm install`.
 The context says which folder (`video project: video/`); run Remotion commands there, not in the project's root.
 In a project with an app next to the video, its own code (components, colours, texts, logos) is there to read, so a
 promo or demo can look like the real thing; copy what is needed into the video's folder (`public/` for images),
@@ -29,9 +41,9 @@ Compositions are React components registered in `src/Root.tsx` of that folder wi
 `<Composition>` for it; an existing one is changed in its component.
 
 For Remotion itself (animation with `useCurrentFrame`, `interpolate`, `spring`, `<Sequence>`, `<Series>`, media,
-fonts, captions, rendering options) the video's folder has Remotion's own skills (`remotion-best-practices`,
-`remotion-create`, `remotion-markup`, `remotion-multimedia`, …) in its `.agents/skills`. Read the one that fits
-before writing something new.
+fonts, captions, rendering options): a video made with `npx create-video --skills` has Remotion's own skills
+(`remotion-best-practices`, …) in its `.agents/skills`; read the one that fits before writing something new.
+Otherwise https://www.remotion.dev/docs has the same.
 
 ## Tools
 
@@ -46,7 +58,8 @@ before writing something new.
 
 The user renders with the panel's Render button (progress in the panel, a notice when done); a render goes to
 `out/<id>.mp4`, a still to `out/<id>.png`.
-Render only when asked: `npx remotion render <id> out/<id>.mp4` in the video's folder.
+Render only when asked. In a video with its own Remotion: `npx remotion render <id> out/<id>.mp4` in its folder; in
+one without, ask the user to press Render in the panel (or use `video_still` for a single frame).
 
 ## Working with the user
 

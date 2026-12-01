@@ -11,7 +11,7 @@ async function rootOf(project) {
   if (!root) throw new Error('Open a project in Stellar first.');
   const status = await projectStatus(root, await settings.get('video.folder'));
   if (!status.remotion) throw new Error('This project has no Remotion video yet (the Video panel can add one in video/).');
-  if (!status.installed) throw new Error(`Run npm install in ${status.dir} first.`);
+  if (!status.installed) throw new Error(`The video in ${status.dir} lists Remotion in its package.json: run npm install there first.`);
   return status.dir;
 }
 

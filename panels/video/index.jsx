@@ -88,6 +88,7 @@ function NotInstalled({ extension }) {
 function Video({ extension, root, folder }) {
   const t = useT();
   const { url, state, render } = usePreview(extension, root);
+  const browserPercent = useBrowserDownload(extension);
   const chat = useChat(extension);
   const [frame, wide, frameWidth] = useWide(SIDE_BY_SIDE_PX);
   const [showChat, setShowChat] = usePanelState('chat', true);
@@ -106,7 +107,7 @@ function Video({ extension, root, folder }) {
     // data-panel-edge: no padding from Stellar; the preview and the conversation run against the sides.
     <div ref={frame} data-panel-edge="" className="flex h-full min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <Toolbar extension={extension} state={state} composition={composition} render={render} send={send}
+        <Toolbar extension={extension} state={state} composition={composition} render={render} send={send} browserPercent={browserPercent}
           chatToggle={hasChat} chatOn={showChat && hasChat} onToggleChat={() => setShowChat(!showChat)} />
         {/* Hidden, not removed, while the conversation takes its place: the preview keeps playing where it was. */}
         <div className={`min-h-0 flex-1 border-y border-border ${chatInstead ? 'hidden' : ''}`}>
@@ -150,8 +151,11 @@ function contextOf(composition, frame, folder) {
   };
 }
 
-/** The bar over the preview: which composition, render (or its progress), the ⋮ menu and the conversation's toggle. */
-function Toolbar({ extension, state, composition, render, send, chatToggle, chatOn, onToggleChat }) {
+/**
+ * The bar over the preview: which composition, render (or its progress, or Remotion's browser being fetched), the ⋮
+ * menu and the conversation's toggle.
+ */
+function Toolbar({ extension, state, composition, render, send, browserPercent, chatToggle, chatOn, onToggleChat }) {
   const t = useT();
   const compositions = state?.compositions || [];
   return (
@@ -168,6 +172,11 @@ function Toolbar({ extension, state, composition, render, send, chatToggle, chat
             <ProgressRing percent={render.percent} />
             <span className="tabular-nums">{t(`stage.${render.stage}`, { percent: render.percent })}</span>
             <Button size="sm" onClick={() => extension.call('cancelRender')}>{t('stop')}</Button>
+          </div>
+        ) : browserPercent !== null ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <ProgressRing percent={browserPercent} />
+            <span className="tabular-nums">{t('stage.downloading', { percent: browserPercent })}</span>
           </div>
         ) : (
           composition && (
@@ -231,6 +240,18 @@ function usePreview(extension, root) {
   // The preview in Stellar's light or dark, as the app is.
   const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
   return { ...preview, url: preview.url ? `${preview.url}?theme=${theme}` : null };
+}
+
+/** How far Remotion's browser is fetched (0–100), or null when it isn't being fetched (once per computer). */
+function useBrowserDownload(extension) {
+  const [percent, setPercent] = useState(null);
+  useEffect(() => {
+    let current = true;
+    extension.call('browser').then((value) => { if (current) setPercent(value ?? null); }, () => {});
+    const off = extension.on('browser', (e) => setPercent(e?.percent ?? null));
+    return () => { current = false; off(); };
+  }, [extension]);
+  return percent;
 }
 
 /** The id of the project's video chat (Stellar's own, embedded here), or null. */

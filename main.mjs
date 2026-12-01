@@ -1,7 +1,8 @@
 // Video: Remotion videos in Stellar. The panel plays the project's compositions (a preview made with Remotion's own
 // @remotion/player, lib/preview/) with Stellar's controls around it, a chat beside it that writes the compositions,
-// and renders with Remotion's CLI. Remotion Studio stays available from the menu. Remotion itself comes with each
-// project, never with this extension.
+// and renders with Remotion's CLI. Remotion Studio stays available from the menu. A video uses the Remotion in its
+// own node_modules, or else the one that comes with this extension (lib/runtime.mjs): then a project needs nothing
+// installed, and Remotion's browser is fetched once for the whole computer (lib/browser.mjs).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,12 +12,12 @@ import { setStudioLogger, stopAll as stopAllStudios, studioUrl } from './lib/stu
 import { onPreviewState, previewOf, setPreviewLogger, stopAllPreviews, stopPreview } from './lib/preview/service.mjs';
 import { cancelAll, cancelRender, render, renderOf } from './lib/render.mjs';
 import { ensureChat } from './lib/chat.mjs';
+import { browserProgress, ensureBrowser, onBrowserProgress } from './lib/browser.mjs';
+import { hasBundledRemotion } from './lib/runtime.mjs';
+import { writeTemplate } from './lib/template.mjs';
 
 const PANEL = 'video';
 const INSTALL = 'npm install';
-// A video in a project that has none: Remotion's own starter in the folder of the setting, with its skills for agents.
-// The folder is a checked relative path (cleanFolder), safe in the shell line.
-const addVideoCommand = (folder) => `npx -y create-video@latest --yes --hello-world --skills ${folder}`;
 
 /** The folder for a video in a project (Settings → Extensies → Video), checked. */
 const videoFolder = async () => cleanFolder(await settings.get('video.folder'));
@@ -100,6 +101,8 @@ async function startRender({ id, still = false }) {
 const handlers = {
   /** Where the project stands: `{ root, dir, remotion, installed }` (dir: the folder of its video). */
   status: async () => ({ root: project.root || null, ...(await projectStatus(project.root)) }),
+  /** How far Remotion's browser is fetched (0–100), or null when it isn't being fetched. */
+  browser: async () => browserProgress(),
   /** The video's preview: its URL and what the page last reported; started when needed. */
   preview: act(async () => {
     const dir = await videoDir();
@@ -129,7 +132,7 @@ const handlers = {
   }),
 };
 
-// How long and how often to look whether a terminal's work (npm install, the starter) is there. The terminal stays
+// How long and how often to look whether a terminal's work (npm install) is there. The terminal stays
 // open as a shell afterwards, so its exit says nothing; the result on disk does.
 const SETTLE_TIMEOUT_MS = 15 * 60 * 1000;
 const SETTLE_EVERY_MS = 2000;
@@ -157,10 +160,7 @@ async function install() {
   return true;
 }
 
-/**
- * A video in a project that has none: Remotion's starter in the folder of the setting (a terminal shows it being made). Inside a git
- * repo the starter's own .git goes again, so the video is part of the project's repo, not a repo within it.
- */
+/** A video in a project that has none: the extension's template in the folder of the setting, ready at once. */
 async function addVideo() {
   const root = rootOrThrow();
   if ((await projectStatus(root)).remotion) return true;
@@ -168,14 +168,18 @@ async function addVideo() {
   const target = path.join(root, folder);
   if (await fs.access(target).then(() => true, () => false)) throw new VideoError('folderTaken', i18n.t('error.folderTaken', { folder }));
   await fs.mkdir(path.dirname(target), { recursive: true });
-  await terminal.run(addVideoCommand(folder), { title: i18n.t('addVideoTitle'), cwd: root });
-  settled(installedIn(root)).then(async (ok) => {
-    if (!ok) return;
-    const inRepo = await fs.access(path.join(root, '.git')).then(() => true, () => false);
-    if (inRepo) await fs.rm(path.join(target, '.git'), { recursive: true, force: true }).catch(() => {});
-    panels.emit(PANEL, 'changed', { root: target });
-  });
+  await writeTemplate(target);
+  panels.emit(PANEL, 'changed', { root: target });
   return true;
+}
+
+/** Remotion's browser fetched in the background (once per computer), its progress shown in the panel. */
+function fetchBrowser(context) {
+  if (!hasBundledRemotion()) return;
+  ensureBrowser().then(
+    (at) => context.log(`Browser: ${at}`),
+    (error) => context.log(`Browser not fetched: ${error.message}`),
+  );
 }
 
 /** A command: its failure as a toast. */
@@ -193,7 +197,10 @@ export async function activate(context) {
   setPreviewLogger((text) => context.log(text));
   // Every panel hears every project's state; it keeps its own (root).
   onPreviewState((root, state) => panels.emit(PANEL, 'state', { root, state }));
+  const offBrowser = onBrowserProgress((percent) => panels.emit(PANEL, 'browser', { percent }));
+  fetchBrowser(context);
   context.subscriptions.push(
+    { dispose: offBrowser },
     commands.register('video.open', () => panels.open(PANEL)),
     commands.register('video.install', guarded(install)),
     commands.register('video.add', guarded(async () => { await panels.open(PANEL); return addVideo(); })),
