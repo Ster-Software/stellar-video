@@ -14,7 +14,7 @@ const Resizer = ui.Resizer || null;
 // The preview is shown as Stellar's browser cards are: a <webview> in their session (an iframe stays empty in a panel).
 const BROWSER_PARTITION = 'persist:stellar-browser';
 
-// From this width the conversation sits beside the preview; narrower, only its composer, under it.
+// From this width the conversation sits beside the preview; narrower, it takes the preview's place while it is on.
 const SIDE_BY_SIDE_PX = 760;
 // The conversation's width to start with, the least either side keeps while you drag, and the most it gets.
 const CHAT_WIDTH_PX = 400;
@@ -93,8 +93,10 @@ function Video({ extension, root, folder }) {
   const [showChat, setShowChat] = usePanelState('chat', true);
   const [chatWidth, setChatWidth] = usePanelState('chatWidth', CHAT_WIDTH_PX);
   const clampChat = (w) => Math.round(Math.min(Math.max(w, MIN_SIDE_PX), MAX_CHAT_PX, Math.max(MIN_SIDE_PX, frameWidth - MIN_SIDE_PX)));
-  const chatShown = Boolean(EmbeddedChat && chat && showChat && wide);
-  const composerShown = Boolean(EmbeddedChat && chat && !chatShown);
+  const hasChat = Boolean(EmbeddedChat && chat);
+  // Wide: the conversation beside the video. Narrow: one or the other, switched with the conversation's button.
+  const chatBeside = hasChat && showChat && wide;
+  const chatInstead = hasChat && showChat && !wide;
 
   const composition = state?.compositions?.find((c) => c.id === state.selected) || null;
   const send = (command) => extension.call('command', command);
@@ -105,21 +107,23 @@ function Video({ extension, root, folder }) {
     <div ref={frame} data-panel-edge="" className="flex h-full min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Toolbar extension={extension} state={state} composition={composition} render={render} send={send}
-          chatToggle={Boolean(EmbeddedChat && chat && wide)} chatOn={chatShown} onToggleChat={() => setShowChat(!showChat)} />
-        <div className="min-h-0 flex-1 border-y border-border">
+          chatToggle={hasChat} chatOn={showChat && hasChat} onToggleChat={() => setShowChat(!showChat)} />
+        {/* Hidden, not removed, while the conversation takes its place: the preview keeps playing where it was. */}
+        <div className={`min-h-0 flex-1 border-y border-border ${chatInstead ? 'hidden' : ''}`}>
           {/* The preview is a page of its own (localhost); nothing shows until it is there. */}
           {url && <webview src={url} partition={BROWSER_PARTITION} aria-label={t('preview')} className="flex size-full" />}
         </div>
-        {composition && !composition.still && (
+        {composition && !composition.still && !chatInstead && (
           <Transport composition={composition} frame={state.frame} playing={state.playing} send={send} />
         )}
-        {composerShown && (
-          <div className="shrink-0 border-t border-border">
-            <EmbeddedChat skill="video" chat={chat} view="composer" placeholder={t('placeholder')} context={context} />
+        {chatInstead && (
+          <div className="min-h-0 flex-1 overflow-hidden border-t border-border bg-card">
+            <EmbeddedChat skill="video" chat={chat} placeholder={t('placeholder')} context={context}
+              emptyTitle={t('greeting.title')} emptyText={t('greeting.text')} />
           </div>
         )}
       </div>
-      {chatShown && (
+      {chatBeside && (
         <div className="relative flex min-h-0 shrink-0 flex-col border-l border-border bg-card" style={{ width: clampChat(chatWidth) }}>
           {Resizer && (
             <Resizer axis="x" size={clampChat(chatWidth)} className="-left-1 right-auto"
