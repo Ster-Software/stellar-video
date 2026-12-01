@@ -12,7 +12,7 @@ import { setStudioLogger, stopAll as stopAllStudios, studioUrl } from './lib/stu
 import { onPreviewState, previewOf, setPreviewLogger, stopAllPreviews, stopPreview } from './lib/preview/service.mjs';
 import { cancelAll, cancelRender, render, renderOf } from './lib/render.mjs';
 import { ensureChat } from './lib/chat.mjs';
-import { browserProgress, ensureBrowser, onBrowserProgress } from './lib/browser.mjs';
+import { browserProgress, ensureBrowser, onBrowserProgress, setBrowserHome } from './lib/browser.mjs';
 import { hasBundledRemotion } from './lib/runtime.mjs';
 import { writeTemplate } from './lib/template.mjs';
 
@@ -197,6 +197,7 @@ export async function activate(context) {
   setPreviewLogger((text) => context.log(text));
   // Every panel hears every project's state; it keeps its own (root).
   onPreviewState((root, state) => panels.emit(PANEL, 'state', { root, state }));
+  setBrowserHome(context.storagePath);
   const offBrowser = onBrowserProgress((percent) => panels.emit(PANEL, 'browser', { percent }));
   fetchBrowser(context);
   context.subscriptions.push(

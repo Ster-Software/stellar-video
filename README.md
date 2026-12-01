@@ -11,7 +11,8 @@ Make videos with [Remotion](https://www.remotion.dev) inside Stellar Studio.
 - "Add video" in any project: the video goes in a folder of it (`video/`, or another in Settings → Extensions →
   Video), next to your code. It runs on the Remotion that comes with this extension, so nothing is installed in the
   project, and the computer needs no Node: the CLI runs on Stellar's own. Remotion's browser (Chrome Headless Shell)
-  is fetched once per computer, when the extension starts.
+  is fetched once per computer while Stellar installs the extension (its setup), into the extension's storage
+  folder: kept across updates, removed with the extension.
 - A project with Remotion in its own `package.json` (the template "Remotion-video" in Nieuw project, or
   `npx create-video`) uses its own version after `npm install`.
 - Agents get tools to list compositions and look at a frame (`video_compositions`, `video_still`, `video_studio`).
