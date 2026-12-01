@@ -16,14 +16,22 @@ and change that.
 
 ## The project
 
-An ordinary Remotion project (`npx create-video`): compositions are React components registered in `src/Root.tsx`
-with `<Composition id=… component=… durationInFrames=… fps=… width=… height=… />`. A new video is a new component
-plus a `<Composition>` for it; an existing one is changed in its component.
+The video is an ordinary Remotion project (`npx create-video`): the Stellar project itself, or a folder in it when
+the video belongs to an app (a folder made by the panel's "Video toevoegen", `video/` unless the user chose another
+in the settings, or a package such as `apps/video`).
+The context says which folder (`video project: video/`); run Remotion commands there, not in the project's root.
+In a project with an app next to the video, its own code (components, colours, texts, logos) is there to read, so a
+promo or demo can look like the real thing; copy what is needed into the video's folder (`public/` for images),
+the video doesn't import from the app.
+
+Compositions are React components registered in `src/Root.tsx` of that folder with
+`<Composition id=… component=… durationInFrames=… fps=… width=… height=… />`. A new video is a new component plus a
+`<Composition>` for it; an existing one is changed in its component.
 
 For Remotion itself (animation with `useCurrentFrame`, `interpolate`, `spring`, `<Sequence>`, `<Series>`, media,
-fonts, captions, rendering options) the project has Remotion's own skills (`remotion-best-practices`,
-`remotion-create`, `remotion-markup`, `remotion-multimedia`, …) in `.agents/skills` / `.claude/skills`. Read the one
-that fits before writing something new.
+fonts, captions, rendering options) the video's folder has Remotion's own skills (`remotion-best-practices`,
+`remotion-create`, `remotion-markup`, `remotion-multimedia`, …) in its `.agents/skills`. Read the one that fits
+before writing something new.
 
 ## Tools
 
@@ -38,7 +46,7 @@ that fits before writing something new.
 
 The user renders with the panel's Render button (progress in the panel, a notice when done); a render goes to
 `out/<id>.mp4`, a still to `out/<id>.png`.
-Render only when asked: `npx remotion render <id> out/<id>.mp4` in the project.
+Render only when asked: `npx remotion render <id> out/<id>.mp4` in the video's folder.
 
 ## Working with the user
 

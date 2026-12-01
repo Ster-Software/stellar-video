@@ -8,7 +8,8 @@ Make videos with [Remotion](https://www.remotion.dev) inside Stellar Studio.
   as context, so "make the title appear here" means this frame.
 - Render to `out/<id>.mp4` from the panel, with its progress shown there.
 - Remotion Studio is one click away (⋮ → Open in Remotion Studio) for props, assets and its other tools.
-- A project template "Remotion-video" in Nieuw project, with Remotion's own agent skills.
+- A project template "Remotion-video" in Nieuw project, or "Add video" in any project: the video goes in a folder
+  of it (`video/`, or another in Settings → Extensions → Video), next to your code.
 - Agents get tools to list compositions and look at a frame (`video_compositions`, `video_still`, `video_studio`).
 
 The preview bundles the project with esbuild. A project that relies on its own webpack setup (`webpackOverride` in

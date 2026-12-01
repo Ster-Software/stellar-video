@@ -3,21 +3,25 @@ export default {
   nl: {
     command: {
       open: 'Video openen',
+      add: 'Video toevoegen aan dit project',
       install: 'Video: pakketten installeren',
       openFile: 'Video: gerenderd bestand openen',
     },
     setting: {
       agent: 'Agent voor de videochat',
       agentHint: 'Geldt voor een nieuwe videochat.',
+      folder: 'Map voor een video',
+      folderHint: 'In een bestaand project, bijvoorbeeld video of apps/video.',
     },
     error: {
       noProject: 'Open eerst een project.',
-      noRemotion: 'Dit project gebruikt Remotion niet.',
+      noRemotion: 'Dit project heeft nog geen video.',
+      folderTaken: 'Er staat al een map {folder} in dit project.',
       notInstalled: 'De pakketten van dit project zijn nog niet geïnstalleerd.',
     },
     empty: {
-      noRemotion: 'Geen Remotion-project',
-      noRemotionText: 'Maak een nieuw project met het sjabloon Remotion-video.',
+      noVideo: 'Nog geen video',
+      noVideoText: 'Maak een video bij dit project.',
       notInstalled: 'Pakketten ontbreken',
       notInstalledText: 'Installeer de pakketten van dit project om de video te bekijken.',
     },
@@ -41,9 +45,12 @@ export default {
     conversation: 'Gesprek',
     more: 'Meer',
     install: 'Installeren',
+    addVideo: 'Video toevoegen',
+    addVideoTitle: 'Video toevoegen',
     failed: 'Mislukt',
     notice: {
       notInstalled: 'Pakketten ontbreken',
+      folderTaken: 'Map bestaat al',
       install: 'npm install',
       rendered: '{id} is gerenderd',
       renderFailed: 'Renderen mislukt',
@@ -54,21 +61,25 @@ export default {
   en: {
     command: {
       open: 'Open Video',
+      add: 'Add a video to this project',
       install: 'Video: install packages',
       openFile: 'Video: open rendered file',
     },
     setting: {
       agent: 'Agent of the video chat',
       agentHint: 'Applies to a new video chat.',
+      folder: 'Folder for a video',
+      folderHint: 'In an existing project, for example video or apps/video.',
     },
     error: {
       noProject: 'Open a project first.',
-      noRemotion: 'This project does not use Remotion.',
+      noRemotion: 'This project has no video yet.',
+      folderTaken: 'This project already has a folder {folder}.',
       notInstalled: 'The packages of this project are not installed yet.',
     },
     empty: {
-      noRemotion: 'Not a Remotion project',
-      noRemotionText: 'Create a new project with the Remotion video template.',
+      noVideo: 'No video yet',
+      noVideoText: 'Make a video for this project.',
       notInstalled: 'Packages missing',
       notInstalledText: 'Install the packages of this project to see the video.',
     },
@@ -92,9 +103,12 @@ export default {
     conversation: 'Conversation',
     more: 'More',
     install: 'Install',
+    addVideo: 'Add video',
+    addVideoTitle: 'Add video',
     failed: 'Failed',
     notice: {
       notInstalled: 'Packages missing',
+      folderTaken: 'Folder already exists',
       install: 'npm install',
       rendered: '{id} is rendered',
       renderFailed: 'Rendering failed',

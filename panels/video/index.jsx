@@ -2,7 +2,7 @@
 // around it (composition, play, timeline, render) and the video chat beside it. The frame you are on goes along to
 // the chat as context, so "here" means something.
 import { useEffect, useState } from 'react';
-import { useExtension, usePanelState, useT } from 'stellar';
+import { useExtension, usePanelEvent, usePanelState, useT } from 'stellar';
 import * as ui from 'stellar/ui';
 import { Button, Empty, Menu, ProgressRing, Select } from 'stellar/ui';
 import { Timeline, formatTime } from './Timeline.jsx';
@@ -25,29 +25,46 @@ export default function Panel() {
   const extension = useExtension();
   const status = useStatus(extension);
   if (!status) return null;
-  if (!status.remotion) return <NoRemotion />;
+  if (!status.remotion) return <NoVideo extension={extension} />;
   if (!status.installed) return <NotInstalled extension={extension} />;
-  return <Video extension={extension} root={status.root} />;
+  return <Video extension={extension} root={status.dir} folder={relativeFolder(status.root, status.dir)} />;
 }
 
-/** Where the project stands ({ root, remotion, installed }), again after npm install. */
+/** Where the project stands ({ root, dir, remotion, installed }), again after a change and when the panel shows. */
 function useStatus(extension) {
   const [status, setStatus] = useState(null);
+  const load = () => extension.call('status').then((next) => setStatus((prev) => (same(prev, next) ? prev : next)), () => {});
   useEffect(() => {
-    const load = () => extension.call('status').then(setStatus, () => {});
     load();
     return extension.on('changed', load);
   }, [extension]);
+  usePanelEvent('show', load);
   return status;
 }
 
-function NoRemotion() {
+const same = (a, b) => Boolean(a && b) && a.dir === b.dir && a.remotion === b.remotion && a.installed === b.installed;
+
+/** The video's folder relative to the project ('' for the project itself), for the chat's context. */
+function relativeFolder(root, dir) {
+  if (!root || !dir || dir === root) return '';
+  return dir.startsWith(`${root}/`) ? dir.slice(root.length + 1) : dir;
+}
+
+/** A project without a video: one is added in its folder video/ (the button stays until it is there). */
+function NoVideo({ extension }) {
   const t = useT();
+  const [adding, setAdding] = useState(false);
   return (
     <Empty className="h-full">
-      <div className="flex max-w-xs flex-col items-center gap-1 text-center">
-        <span className="text-sm font-medium text-foreground">{t('empty.noRemotion')}</span>
-        <span className="text-sm text-muted-foreground">{t('empty.noRemotionText')}</span>
+      <div className="flex max-w-xs flex-col items-center gap-3 text-center">
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-foreground">{t('empty.noVideo')}</span>
+          <span className="text-sm text-muted-foreground">{t('empty.noVideoText')}</span>
+        </div>
+        <Button variant="default" icon="Plus" disabled={adding}
+          onClick={() => { setAdding(true); extension.call('addVideo').then((ok) => { if (!ok) setAdding(false); }, () => setAdding(false)); }}>
+          {t('addVideo')}
+        </Button>
       </div>
     </Empty>
   );
@@ -68,7 +85,7 @@ function NotInstalled({ extension }) {
   );
 }
 
-function Video({ extension, root }) {
+function Video({ extension, root, folder }) {
   const t = useT();
   const { url, state, render } = usePreview(extension, root);
   const chat = useChat(extension);
@@ -81,7 +98,7 @@ function Video({ extension, root }) {
 
   const composition = state?.compositions?.find((c) => c.id === state.selected) || null;
   const send = (command) => extension.call('command', command);
-  const context = composition ? [contextOf(composition, state.frame)] : [];
+  const context = composition ? [contextOf(composition, state.frame, folder)] : [];
 
   return (
     // data-panel-edge: no padding from Stellar; the preview and the conversation run against the sides.
@@ -119,13 +136,13 @@ function Video({ extension, root }) {
 }
 
 /** The composition and the frame shown, as context for the chat's next message (a chip above its prompt). */
-function contextOf(composition, frame) {
+function contextOf(composition, frame, folder) {
   const at = composition.still ? '' : ` · ${formatTime(frame, composition.fps)}`;
   const seconds = composition.still ? '' : `; frame shown: ${frame} of ${composition.durationInFrames} (${(frame / composition.fps).toFixed(2)} s)`;
   return {
     id: 'composition', removable: false, icon: 'Video', label: `${composition.id}${at}`,
-    text: `composition: ${composition.id} (${composition.width}×${composition.height}, ${composition.fps} fps, `
-      + `${composition.durationInFrames} frames)${seconds}`,
+    text: `${folder ? `video project: ${folder}/; ` : ''}composition: ${composition.id} (${composition.width}×${composition.height}, `
+      + `${composition.fps} fps, ${composition.durationInFrames} frames)${seconds}`,
   };
 }
 

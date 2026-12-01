@@ -3,9 +3,10 @@
 // and renders with Remotion's CLI. Remotion Studio stays available from the menu. Remotion itself comes with each
 // project, never with this extension.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { browser, chats, commands, i18n, notify, panels, project, settings, storage, terminal } from 'stellar/extension';
-import { VideoError, projectStatus } from './lib/remotion.mjs';
+import { VideoError, cleanFolder, projectStatus as statusIn } from './lib/remotion.mjs';
 import { setStudioLogger, stopAll as stopAllStudios, studioUrl } from './lib/studio.mjs';
 import { onPreviewState, previewOf, setPreviewLogger, stopAllPreviews, stopPreview } from './lib/preview/service.mjs';
 import { cancelAll, cancelRender, render, renderOf } from './lib/render.mjs';
@@ -13,6 +14,14 @@ import { ensureChat } from './lib/chat.mjs';
 
 const PANEL = 'video';
 const INSTALL = 'npm install';
+// A video in a project that has none: Remotion's own starter in the folder of the setting, with its skills for agents.
+// The folder is a checked relative path (cleanFolder), safe in the shell line.
+const addVideoCommand = (folder) => `npx -y create-video@latest --yes --hello-world --skills ${folder}`;
+
+/** The folder for a video in a project (Settings → Extensies → Video), checked. */
+const videoFolder = async () => cleanFolder(await settings.get('video.folder'));
+/** Where the project stands, with the folder of the setting. */
+const projectStatus = async (root) => statusIn(root, await videoFolder());
 // The commands the panel may send to its preview page.
 const PREVIEW_COMMANDS = new Set(['select', 'seek', 'play', 'pause', 'toggle']);
 
@@ -22,13 +31,12 @@ function rootOrThrow() {
   return root;
 }
 
-/** The project's CLI installed, else a VideoError that says what to do. */
-async function installedRoot() {
-  const root = rootOrThrow();
-  const status = await projectStatus(root);
+/** The folder of the project's video (the project itself or e.g. video/), installed; else a VideoError. */
+async function videoDir() {
+  const status = await projectStatus(rootOrThrow());
   if (!status.remotion) throw new VideoError('noRemotion', i18n.t('error.noRemotion'));
   if (!status.installed) throw new VideoError('notInstalled', i18n.t('error.notInstalled'));
-  return root;
+  return status.dir;
 }
 
 // What to do about a problem, as the button on its toast (commands of this extension, in manifest.json).
@@ -72,7 +80,7 @@ function openFile(file) {
 
 /** Renders a composition in the background; the panel shows its progress, a toast says when it is done. */
 async function startRender({ id, still = false }) {
-  const root = await installedRoot();
+  const root = await videoDir();
   const emit = (progress) => panels.emit(PANEL, 'render', { root, render: progress });
   const done = render(root, { id, still: Boolean(still) }, emit);
   emit(renderOf(root));
@@ -90,42 +98,82 @@ async function startRender({ id, still = false }) {
 }
 
 const handlers = {
-  /** Where the project stands: `{ root, remotion, installed }`. */
+  /** Where the project stands: `{ root, dir, remotion, installed }` (dir: the folder of its video). */
   status: async () => ({ root: project.root || null, ...(await projectStatus(project.root)) }),
-  /** The project's preview: its URL and what the page last reported; started when needed. */
+  /** The video's preview: its URL and what the page last reported; started when needed. */
   preview: act(async () => {
-    const preview = await previewOf(await installedRoot());
-    return { url: preview.url, state: preview.state(), render: renderOf(project.root) };
+    const dir = await videoDir();
+    const preview = await previewOf(dir);
+    return { url: preview.url, state: preview.state(), render: renderOf(dir) };
   }),
   /** A command for the preview page: select { id }, seek { frame }, play, pause, toggle. */
   command: act(async (command) => {
     if (!PREVIEW_COMMANDS.has(command?.type)) throw new VideoError('badCommand', String(command?.type));
-    (await previewOf(await installedRoot())).send(command);
+    (await previewOf(await videoDir())).send(command);
     return true;
   }),
   render: act(startRender),
-  cancelRender: act(async () => cancelRender(rootOrThrow())),
+  cancelRender: act(async () => cancelRender(await videoDir())),
   /** The project's video chat (its id, for <Chat>). */
   chat: act(async () => ensureChat({ chats, storage, root: rootOrThrow(), provider: await providerOf() })),
   install: act(() => install()),
+  addVideo: act(() => addVideo()),
   /** Remotion Studio of the project in Stellar's browser, for what the panel doesn't do (props, assets). */
-  openStudio: act(async () => browser.navigate(await studioUrl(await installedRoot()), { newTab: true })),
+  openStudio: act(async () => browser.navigate(await studioUrl(await videoDir()), { newTab: true })),
   /** A fresh preview: its server and bundle made again. */
   reload: act(async () => {
-    const root = rootOrThrow();
-    await stopPreview(root);
-    panels.emit(PANEL, 'changed', { root });
+    const dir = await videoDir();
+    await stopPreview(dir);
+    panels.emit(PANEL, 'changed', { root: dir });
     return true;
   }),
 };
 
-/** npm install in the project; the panel starts its preview once it is there. */
+// How long and how often to look whether a terminal's work (npm install, the starter) is there. The terminal stays
+// open as a shell afterwards, so its exit says nothing; the result on disk does.
+const SETTLE_TIMEOUT_MS = 15 * 60 * 1000;
+const SETTLE_EVERY_MS = 2000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Resolves true once `check()` is true (looked at every 2 s), false after 15 minutes. */
+async function settled(check) {
+  for (let waited = 0; waited < SETTLE_TIMEOUT_MS; waited += SETTLE_EVERY_MS) {
+    if (await check()) return true;
+    await sleep(SETTLE_EVERY_MS);
+  }
+  return false;
+}
+
+/** The project's video ready to use (installed), for settled(). */
+const installedIn = (root) => async () => (await projectStatus(root)).installed;
+
+/** npm install in the video's folder; the panel starts its preview once it is there. */
 async function install() {
   const root = rootOrThrow();
-  const { terminal: tab } = await terminal.run(INSTALL, { title: INSTALL, cwd: root });
-  const ended = terminal.onExit(tab, ({ exitCode }) => {
-    ended.dispose();
-    if (exitCode === 0) panels.emit(PANEL, 'changed', { root });
+  const { dir } = await projectStatus(root);
+  if (!dir) throw new VideoError('noRemotion', i18n.t('error.noRemotion'));
+  await terminal.run(INSTALL, { title: INSTALL, cwd: dir });
+  settled(installedIn(root)).then((ok) => { if (ok) panels.emit(PANEL, 'changed', { root: dir }); });
+  return true;
+}
+
+/**
+ * A video in a project that has none: Remotion's starter in the folder of the setting (a terminal shows it being made). Inside a git
+ * repo the starter's own .git goes again, so the video is part of the project's repo, not a repo within it.
+ */
+async function addVideo() {
+  const root = rootOrThrow();
+  if ((await projectStatus(root)).remotion) return true;
+  const folder = await videoFolder();
+  const target = path.join(root, folder);
+  if (await fs.access(target).then(() => true, () => false)) throw new VideoError('folderTaken', i18n.t('error.folderTaken', { folder }));
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await terminal.run(addVideoCommand(folder), { title: i18n.t('addVideoTitle'), cwd: root });
+  settled(installedIn(root)).then(async (ok) => {
+    if (!ok) return;
+    const inRepo = await fs.access(path.join(root, '.git')).then(() => true, () => false);
+    if (inRepo) await fs.rm(path.join(target, '.git'), { recursive: true, force: true }).catch(() => {});
+    panels.emit(PANEL, 'changed', { root: target });
   });
   return true;
 }
@@ -148,6 +196,7 @@ export async function activate(context) {
   context.subscriptions.push(
     commands.register('video.open', () => panels.open(PANEL)),
     commands.register('video.install', guarded(install)),
+    commands.register('video.add', guarded(async () => { await panels.open(PANEL); return addVideo(); })),
     commands.register('video.openFile', (args) => { if (typeof args?.file === 'string') openFile(args.file); }),
     panels.handle(PANEL, handlers),
     { dispose: () => { cancelAll(); stopAllStudios(); stopAllPreviews(); } },

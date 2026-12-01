@@ -1,17 +1,18 @@
 // Video's tools for agents: the compositions of the project, one frame as an image (so an agent sees what it made),
 // and Remotion Studio's URL. Agents know them as video_<name>.
 import fs from 'node:fs/promises';
-import { tools, z } from 'stellar/extension';
+import { settings, tools, z } from 'stellar/extension';
 import { compositions, projectStatus, still } from './lib/remotion.mjs';
 import { studioUrl } from './lib/studio.mjs';
 
+/** The folder of the project's video (the project itself or e.g. video/), ready to use. */
 async function rootOf(project) {
   const root = project?.root;
   if (!root) throw new Error('Open a project in Stellar first.');
-  const status = await projectStatus(root);
-  if (!status.remotion) throw new Error('This project does not use Remotion (no remotion in package.json).');
-  if (!status.installed) throw new Error('Run npm install in the project first.');
-  return root;
+  const status = await projectStatus(root, await settings.get('video.folder'));
+  if (!status.remotion) throw new Error('This project has no Remotion video yet (the Video panel can add one in video/).');
+  if (!status.installed) throw new Error(`Run npm install in ${status.dir} first.`);
+  return status.dir;
 }
 
 tools.register('compositions', {
