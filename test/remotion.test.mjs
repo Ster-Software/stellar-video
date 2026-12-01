@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkId, parseCompositions, usesRemotion } from '../lib/remotion.mjs';
+import path from 'node:path';
+import { checkId, cliCommand, parseCompositions, usesRemotion } from '../lib/remotion.mjs';
 import { readyUrl } from '../lib/studio.mjs';
 
 test('parseCompositions reads the ids on the last line', () => {
@@ -56,4 +57,12 @@ test('cleanFolder keeps a safe relative folder, else the default', async () => {
   assert.equal(cleanFolder('x; rm -rf ~'), 'video');
   assert.equal(cleanFolder(''), 'video');
   assert.equal(cleanFolder(undefined), 'video');
+});
+
+test('cliCommand runs the CLI with this process own Node, not the .bin shim that needs node on the PATH', () => {
+  const cli = cliCommand('/p', ['render', 'Logo'], { BROWSER: 'none' });
+  assert.equal(cli.command, process.execPath);
+  assert.deepEqual(cli.args, [path.join('/p', 'node_modules', '@remotion', 'cli', 'remotion-cli.js'), 'render', 'Logo']);
+  assert.equal(cli.env.ELECTRON_RUN_AS_NODE, '1');
+  assert.equal(cli.env.BROWSER, 'none');
 });
